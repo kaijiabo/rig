@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
 import { RateLimitError, type SandboxInfo } from 'e2b'
-import { forEachBox, lastUsed, parseAge } from '../src/select'
+import { parseArgs } from '../src/args'
+import { forEachBox, lastUsed, leftForADay, MOST_NAMED, parseAge, refuseWithoutPerson } from '../src/select'
 
 const box = (id: string, state: 'running' | 'paused' = 'paused', endAt = new Date()) =>
   ({ sandboxId: id, state, endAt, metadata: {} }) as unknown as SandboxInfo
@@ -43,4 +44,25 @@ test('retries rate limits, and one failure never stops the rest', async () => {
   })
   expect(flakyCalls).toBe(2)
   expect(result).toEqual({ done: 2, failed: 1 })
+})
+
+test('without a person at the terminal a filter changes nothing, and boxes are named a few at a time', () => {
+  for (const line of ['--here', '--all', '--repo acme/web', '--branch fix', '--state paused', '--older-than 30d', '--here --branch fix']) {
+    for (const verb of ['kill', 'pause']) {
+      const a = parseArgs([verb, ...line.split(' ')])
+      expect(() => refuseWithoutPerson(verb, a, false)).toThrow('needs a person at the terminal')
+      expect(() => refuseWithoutPerson(verb, a, true)).not.toThrow()
+    }
+  }
+  expect(() => refuseWithoutPerson('kill', parseArgs(['kill', 'mine-1', 'mine-2']), false)).not.toThrow()
+  expect(() => refuseWithoutPerson('kill', parseArgs(['kill']), false)).not.toThrow()
+  const many = Array.from({ length: MOST_NAMED + 1 }, (_, i) => `box-${i}`)
+  expect(() => refuseWithoutPerson('kill', parseArgs(['kill', ...many]), false)).toThrow('at most 10')
+  expect(() => refuseWithoutPerson('kill', parseArgs(['kill', ...many]), true)).not.toThrow()
+})
+
+test('for an agent, prune leaves running boxes and those of the last day alone', () => {
+  const now = Date.parse('2026-12-27T15:26:00Z'), ago = (hours: number) => new Date(now - hours * 3_600_000)
+  const boxes = [box('running', 'running'), box('an hour ago', 'paused', ago(1)), box('two days ago', 'paused', ago(48))]
+  expect(leftForADay(boxes, now).map((b) => b.sandboxId)).toEqual(['two days ago'])
 })

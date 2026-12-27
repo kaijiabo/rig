@@ -315,13 +315,15 @@ rig ls [filters] [--limit 50] [--ids | --json]
             --here (this repo)   --all
   Examples: rig ls --here
             rig ls --state paused --older-than 3d
-            rig ls --ids --repo acme/web | xargs rig kill
+            rig ls --ids --repo acme/web
 ```
 
 ### rig pause
 
 ```
 rig pause [box…] | rig pause <filters>
+  A filter needs a person at the terminal: it matches everybody's boxes. Agents and
+  scripts name their own, at most 10 at once.
   Pauses boxes now. A paused box keeps its memory and costs nothing; any rig command
   wakes it in about two seconds. Boxes also pause by themselves after RIG_IDLE_MIN
   (default 15) minutes without a rig command.
@@ -332,8 +334,10 @@ rig pause [box…] | rig pause <filters>
 
 ```
 rig kill [box…] | rig kill <filters> [--yes]
-  Deletes boxes. Cannot be undone. Naming boxes deletes them at once; a filter shows
-  what it matches first and only deletes with --yes. Runs 8 at a time with retries.
+  Deletes boxes. Cannot be undone. Naming boxes deletes them at once. A filter only
+  shows what it matches; with --yes it asks you to type how many boxes that is, and
+  refuses when no person is at the terminal, because --here, --repo and --all match
+  everybody's boxes. Agents and scripts name their own, at most 10 at once.
   Examples: rig kill fix-cart-box
             rig kill --repo acme/web --state paused --yes
 ```
@@ -344,7 +348,8 @@ rig kill [box…] | rig kill <filters> [--yes]
 rig prune [--older-than 7d] [--merged] [--yes]
   The cleanup command. Finds paused boxes not used for 7 days (or --older-than), and
   with --merged, boxes of this repo whose branch no longer exists on origin. Shows
-  the list first; --yes deletes. Running boxes are only pruned by --merged.
+  the list first; --yes deletes. Running boxes are only pruned by --merged. Without a
+  person at the terminal it leaves every box alone that ran within the last day.
   Example:  rig prune --merged --yes
 ```
 

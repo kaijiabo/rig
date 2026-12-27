@@ -39,6 +39,25 @@ export async function selectBoxes(a: Args): Promise<SandboxInfo[]> {
   return boxes.filter((b) => lastUsed(b).getTime() < cutoff)
 }
 
+// Several agents and people share one E2B account, and a box can hold work that exists nowhere else. A filter such as
+// --here matches everybody's boxes, not only the caller's. So without a person at the terminal a filter never changes
+// a box: an agent or a script names its own, a few at a time.
+export const MOST_NAMED = 10
+export function refuseWithoutPerson(verb: string, a: Args, person: boolean): void {
+  if (person) return
+  const names = `Name your own instead: rig ${verb} <id or name>. \`rig ls\` lists them.`
+  if (hasSelection(a)) {
+    throw new Error(`rig ${verb} with a filter needs a person at the terminal: --here, --repo, --branch, --state, --older-than and --all match everybody's boxes, not only yours. ${names}`)
+  }
+  if (a.sub.length > MOST_NAMED) throw new Error(`rig ${verb} takes at most ${MOST_NAMED} boxes at once without a person at the terminal. ${names}`)
+}
+
+// What `rig prune` may delete without a person: paused boxes that nobody has used for a day. A running box, or one that
+// was paused an hour ago, may be somebody's work in progress, also when its branch was never pushed.
+export function leftForADay(boxes: SandboxInfo[], now = Date.now()): SandboxInfo[] {
+  return boxes.filter((b) => b.state === 'paused' && now - lastUsed(b).getTime() >= 86_400_000)
+}
+
 // Runs an action over many boxes, a few at a time, retrying when E2B rate-limits.
 // One box failing never stops the rest; failures are counted and reported.
 export async function forEachBox(
