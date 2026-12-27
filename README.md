@@ -300,12 +300,12 @@ rig ls --state running                   # what is costing money right now
 rig pause --all                          # stop the meter on everything
 rig prune                                # preview: paused cloud desktops unused for 7 days
 rig prune --merged --yes                 # delete those, plus ones whose branch is gone
-rig kill --repo acme/web --state paused --yes
+rig kill fix-cart-box                    # delete one, by name or id
 rig doctor                               # key, image, default desktop and settings
 ```
 
 - **Clean-up is automatic.** Once a day, `rig up` and `rig new` delete Rig's own boxes that have been paused and unused for 7 days. Set `RIG_AUTO_PRUNE_DAYS` to change that, or `0` to turn it off.
-- **Filters stay fast.** `--state`, `--older-than 7d`, `--repo`, `--branch`, `--here` and `--all` run on E2B's side, so they stay fast with thousands of cloud desktops. A filtered delete previews first and only deletes with `--yes`.
+- **Filters stay fast.** `--state`, `--older-than 7d`, `--repo`, `--branch`, `--here` and `--all` run on E2B's side, so they stay fast with thousands of cloud desktops. A filtered delete shows its list first; with `--yes` a person types how many boxes it is. **Agents and scripts can only delete boxes they name,** because `--here` or `--repo` matches everybody's.
 - **Rig is free.** You pay E2B for running time: about $0.46 an hour for 4 CPUs / 16 GB at [E2B's rates](https://e2b.dev/pricing). Paused cloud desktops cost nothing. More in [cleanup and scale](docs/cleanup-and-scale.md).
 
 ## What's inside a cloud desktop

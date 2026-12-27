@@ -45,10 +45,12 @@ rig ls --state running                       # what is costing money right now
 rig pause --all                              # stop the meter on everything
 rig kill --repo acme/web --state paused      # preview what would be deleted
 rig kill --repo acme/web --state paused --yes
-rig ls --ids --older-than 30d | xargs rig kill   # scripts: ids on stdout, one per line
+rig kill abc123 fix-cart-box                 # agents and scripts: their own boxes, by id or name
 ```
 
-`rig kill` with a filter always previews first and only deletes with `--yes`. Naming boxes (`rig kill abc123 def456`) deletes them at once.
+`rig kill` with a filter always previews first. With `--yes` it shows the list and asks you to type how many boxes that is. Naming boxes (`rig kill abc123 def456`) deletes them at once.
+
+**Without a person at the terminal, a filter never deletes or pauses anything.** Several agents often share one E2B account, and `--here`, `--repo` or `--all` match everybody's boxes, not only the caller's. On December 27, 2026 one agent cleaned up after itself with `rig kill --here --yes` and took 64 boxes with other agents' running tests. So agents and scripts name their own boxes, at most 10 at once, and `rig prune` leaves everything alone for them that ran within the last day.
 
 ## Thousands of boxes
 
@@ -67,5 +69,5 @@ rig saved rm <name>       # delete one (the default needs --force)
 ## Everything at once
 
 ```bash
-rig kill --all --yes      # delete every rig box
+rig kill --all --yes      # delete every rig box (asks you to type how many)
 ```

@@ -59,7 +59,7 @@ Managing boxes
   rig status                     Default desktop, running and paused boxes, this branch's box
   rig ls [filters]               List boxes; --ids or --json for scripts
   rig pause [box…|filters]       Pause now (keeps memory, costs nothing); idle boxes pause after 15 min
-  rig kill [box…|filters]        Delete boxes; with filters it previews first, --yes deletes
+  rig kill [box…|filters]        Delete boxes; a filter needs a person at the terminal
   rig prune [--merged] [--yes]   Clean up boxes unused for 7 days, and boxes whose branch is gone
 
 Filters: --state running|paused  --older-than 7d  --repo owner/name  --branch b  --here  --all

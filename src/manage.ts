@@ -7,7 +7,7 @@ import { connection, setting } from './key'
 import { hasConfigFile, projectConfig } from './project'
 import { currentRepo, git } from './repo'
 import { defaultName, lastAutoPrune, markAutoPrune, nameOf, pinnedBySetting, setDefaultName, templateOf } from './saved'
-import { forEachBox, hasSelection, lastUsed, parseAge, selectBoxes } from './select'
+import { forEachBox, hasSelection, lastUsed, leftForADay, parseAge, refuseWithoutPerson, selectBoxes } from './select'
 import { stopDesktop } from './viewer'
 
 function age(d: Date): string {
@@ -57,7 +57,19 @@ async function pick(a: Args): Promise<SandboxInfo[]> {
   return [await target(a)]
 }
 
+const person = () => Boolean(process.stdin.isTTY)
+
+// A person sees the list and types how many boxes it is, so that a filter which matches more than they think stops here.
+function typedCount(boxes: SandboxInfo[], verb: string): boolean {
+  printBoxes(boxes, 20)
+  const said = prompt(`\nThis will ${verb} ${boxes.length} box${boxes.length === 1 ? '' : 'es'}, whoever they belong to. Type ${boxes.length} to do it:`)
+  if (said?.trim() === String(boxes.length)) return true
+  console.error('Nothing changed.')
+  return false
+}
+
 export async function pause(a: Args): Promise<void> {
+  refuseWithoutPerson('pause', a, person())
   const boxes = (await pick(a)).filter((b) => b.state === 'running')
   if (boxes.length === 0) return void console.error('Nothing to pause: those boxes are already paused.')
   const { done, failed } = await forEachBox(boxes, 'pause', pauseBox)
@@ -65,9 +77,11 @@ export async function pause(a: Args): Promise<void> {
 }
 
 export async function kill(a: Args): Promise<void> {
+  if (!hasSelection(a) || a.flags.yes) refuseWithoutPerson('kill', a, person())
   const boxes = await pick(a)
   if (boxes.length === 0) return void console.error('No boxes match.')
-  if (hasSelection(a) && !a.flags.yes) return preview(boxes, 'delete')
+  if (hasSelection(a) && !a.flags.yes) return preview(boxes, 'delete', person() ? undefined : 'Name the ones that are yours: rig kill <id or name>. With --yes a filter needs a person at the terminal.')
+  if (hasSelection(a) && !typedCount(boxes, 'delete')) return
   const { done, failed } = await forEachBox(boxes, 'delete', async (id) => {
     stopDesktop(id)
     await killBox(id)
@@ -76,9 +90,9 @@ export async function kill(a: Args): Promise<void> {
   if (failed) process.exitCode = 1
 }
 
-function preview(boxes: SandboxInfo[], verb: string): void {
+function preview(boxes: SandboxInfo[], verb: string, next = 'Run again with --yes to do it.'): void {
   printBoxes(boxes, 20)
-  console.error(`\nThis would ${verb} ${boxes.length} box${boxes.length === 1 ? '' : 'es'}. Run again with --yes to do it.`)
+  console.error(`\nThis would ${verb} ${boxes.length} box${boxes.length === 1 ? '' : 'es'}. ${next}`)
 }
 
 // Cleanup: paused boxes unused for a while, plus (with --merged) boxes of this repo
@@ -87,7 +101,9 @@ export async function prune(a: Args): Promise<void> {
   const cutoff = Date.now() - parseAge(str(a.flags['older-than']) ?? '7d')
   const stale = (await listBoxes({ state: ['paused'] })).filter((b) => lastUsed(b).getTime() < cutoff)
   const gone = a.flags.merged ? await boxesForDeletedBranches() : []
-  const boxes = [...new Map([...stale, ...gone].map((b) => [b.sandboxId, b])).values()]
+  const found = [...new Map([...stale, ...gone].map((b) => [b.sandboxId, b])).values()]
+  const boxes = person() ? found : leftForADay(found)
+  if (boxes.length < found.length) console.error(`Left alone: ${found.length - boxes.length} running or used within a day. A person at the terminal can prune them; an agent names its own with rig kill.`)
   if (boxes.length === 0) return void console.error('Nothing to prune.')
   if (!a.flags.yes) return preview(boxes, 'delete')
   const { done, failed } = await forEachBox(boxes, 'delete', killBox)
